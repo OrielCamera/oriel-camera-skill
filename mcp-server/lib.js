@@ -90,6 +90,10 @@ export function mergeCameras(discovered, manual) {
   return result;
 }
 
+export function matchesCamera(camera, wanted) {
+  return camera.id === wanted || camera.name === wanted || camera.host === wanted;
+}
+
 export function selectCamera(cameras, wanted) {
   if (cameras.length === 0) {
     throw new Error(
@@ -97,7 +101,7 @@ export function selectCamera(cameras, wanted) {
       "keep this computer on the same Wi-Fi, or list the camera in ORIEL_CAMERAS.");
   }
   if (wanted) {
-    const match = cameras.find((camera) => camera.id === wanted || camera.name === wanted || camera.host === wanted);
+    const match = cameras.find((camera) => matchesCamera(camera, wanted));
     if (!match) throw new Error(`Camera not found: ${wanted}. Known: ${cameras.map(label).join(", ")}`);
     return match;
   }

@@ -7,7 +7,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
 import {
-  SERVICE_TYPE, describeHTTPError, mergeCameras, readConfig, selectCamera, tokenFor, urlHost,
+  SERVICE_TYPE, describeHTTPError, matchesCamera, mergeCameras, readConfig, selectCamera, tokenFor, urlHost,
 } from "./lib.js";
 
 const REQUEST_TIMEOUT_MS = 8000;
@@ -34,32 +34,57 @@ function cameraFromService(service) {
   };
 }
 
-function discover() {
-  if (!config.discoveryEnabled) return Promise.resolve([]);
+// One browser for the server's whole life: a fresh search per tool call cost the full timeout every
+// time and could miss a camera that answered late.
+const discovered = new Map();
+const listeners = new Set();
+let bonjour;
+let browser;
+const startupDeadline = Date.now() + config.discoveryTimeoutMs;
+
+if (config.discoveryEnabled) {
+  bonjour = new Bonjour();
+  browser = bonjour.find({ type: SERVICE_TYPE });
+  browser.on("up", (service) => {
+    const camera = cameraFromService(service);
+    if (!camera) return;
+    discovered.set(service.fqdn || service.name, camera);
+    for (const listener of listeners) listener();
+  });
+  browser.on("down", (service) => discovered.delete(service.fqdn || service.name));
+  browser.on("error", (error) => console.error(`Bonjour: ${error.message}`));
+  process.stdin.on("end", () => bonjour.destroy());
+}
+
+const currentCameras = () => mergeCameras([...discovered.values()], config.manual);
+
+function waitFor(isReady, timeoutMs) {
+  if (isReady() || timeoutMs <= 0) return Promise.resolve();
   return new Promise((resolve) => {
-    const bonjour = new Bonjour();
-    const found = new Map();
-    const browser = bonjour.find({ type: SERVICE_TYPE });
-    const finish = () => {
-      browser.stop();
-      bonjour.destroy();
-      resolve([...found.values()]);
-    };
-    const timer = setTimeout(finish, config.discoveryTimeoutMs);
-    browser.on("up", (service) => {
-      const camera = cameraFromService(service);
-      if (camera) found.set(camera.id || service.name, camera);
-    });
-    browser.on("error", (error) => {
-      console.error(`Bonjour: ${error.message}`);
+    const done = () => {
       clearTimeout(timer);
-      finish();
-    });
+      listeners.delete(check);
+      resolve();
+    };
+    const check = () => { if (isReady()) done(); };
+    const timer = setTimeout(done, timeoutMs);
+    listeners.add(check);
   });
 }
 
-async function cameras() {
-  return mergeCameras(await discover(), config.manual);
+/** Known cameras. Waits only while the first search is still running, or for a camera not seen yet. */
+async function cameras(wanted) {
+  if (!browser) return currentCameras();
+  browser.update();
+  if (wanted) {
+    await waitFor(() => currentCameras().some((camera) => matchesCamera(camera, wanted)), config.discoveryTimeoutMs);
+  } else if (currentCameras().length === 0) {
+    await waitFor(() => currentCameras().length > 0 && Date.now() >= startupDeadline,
+      Math.max(startupDeadline - Date.now(), config.discoveryTimeoutMs));
+  } else {
+    await new Promise((resolve) => setTimeout(resolve, Math.max(0, startupDeadline - Date.now())));
+  }
+  return currentCameras();
 }
 
 async function request(camera, path) {
@@ -121,7 +146,7 @@ server.registerTool("get_status", {
   description: "Get a camera's status: name, plan, whether it is running or paused to cool down, uptime.",
   inputSchema: cameraInput,
 }, async ({ camera }) => {
-  const selected = selectCamera(await cameras(), camera);
+  const selected = selectCamera(await cameras(camera), camera);
   return text(await (await request(selected, "/status")).json());
 });
 
@@ -129,7 +154,7 @@ server.registerTool("get_snapshot", {
   description: "Get the camera's current picture as a JPEG. At most one per second per camera.",
   inputSchema: cameraInput,
 }, async ({ camera }) => {
-  const selected = selectCamera(await cameras(), camera);
+  const selected = selectCamera(await cameras(camera), camera);
   const response = await request(selected, "/snapshot");
   const data = Buffer.from(await response.arrayBuffer()).toString("base64");
   return { content: [{ type: "image", data, mimeType: "image/jpeg" }] };
@@ -143,7 +168,7 @@ server.registerTool("get_events", {
     limit: z.number().int().min(1).max(100).optional().describe("How many events, 1-100. Default 20."),
   },
 }, async ({ camera, limit }) => {
-  const selected = selectCamera(await cameras(), camera);
+  const selected = selectCamera(await cameras(camera), camera);
   const path = limit ? `/events?limit=${limit}` : "/events";
   return text(await (await request(selected, path)).json());
 });
