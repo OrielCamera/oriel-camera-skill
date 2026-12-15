@@ -34,6 +34,29 @@ test("mergeCameras keeps a manual entry over the same camera found by Bonjour", 
   assert.deepEqual(mergeCameras(discovered, manual).map((c) => c.name), ["Hallway (VPN)", "Porch"]);
 });
 
+test("mergeCameras gives a host-only manual entry the discovered id, so id-keyed tokens apply", () => {
+  const config = readConfig({
+    ORIEL_CAMERAS: '[{"host":"192.168.1.5"}]',
+    ORIEL_CAMERA_TOKENS: '{"cam-1":"t1"}',
+  });
+  const discovered = [{ id: "cam-1", name: "Hallway", host: "192.168.1.5", port: 8080, source: "bonjour" }];
+  const merged = mergeCameras(discovered, config.manual);
+  assert.equal(merged.length, 1);
+  assert.equal(merged[0].id, "cam-1");
+  assert.equal(merged[0].name, "Hallway");
+  assert.equal(merged[0].source, "manual");
+  assert.equal(tokenFor(merged[0], config), "t1");
+  assert.equal(selectCamera(merged, "cam-1").host, "192.168.1.5");
+});
+
+test("mergeCameras keeps a name the manual entry sets", () => {
+  const manual = [{ id: undefined, name: "Front", host: "192.168.1.5", port: 8080, source: "manual" }];
+  const discovered = [{ id: "cam-1", name: "Hallway", host: "192.168.1.5", port: 8080, source: "bonjour" }];
+  const [camera] = mergeCameras(discovered, manual);
+  assert.equal(camera.name, "Front");
+  assert.equal(camera.id, "cam-1");
+});
+
 test("selectCamera picks the only camera, or the named one", () => {
   const one = [{ id: "cam-1", name: "Hallway", host: "h" }];
   assert.equal(selectCamera(one).id, "cam-1");

@@ -66,13 +66,26 @@ export function urlHost(host) {
   return host.includes(":") && !host.startsWith("[") ? `[${host}]` : host;
 }
 
-/** Discovered and manual cameras, without duplicates (a manual entry wins over the same camera found by Bonjour). */
+/**
+ * Discovered and manual cameras, without duplicates. A manual entry keeps its address, token and any name it
+ * sets, and takes the id (and name, when it gave none) from the same camera found by Bonjour, so tokens keyed by
+ * camera id still apply.
+ */
 export function mergeCameras(discovered, manual) {
-  const result = [...manual];
+  const result = manual.map((camera) => ({ ...camera }));
   for (const camera of discovered) {
-    const duplicate = result.some((existing) =>
+    const index = result.findIndex((existing) =>
       (camera.id && existing.id === camera.id) || (existing.host === camera.host && existing.port === camera.port));
-    if (!duplicate) result.push(camera);
+    if (index === -1) {
+      result.push(camera);
+      continue;
+    }
+    const existing = result[index];
+    result[index] = {
+      ...existing,
+      id: existing.id || camera.id,
+      name: existing.name === existing.host && camera.name ? camera.name : existing.name,
+    };
   }
   return result;
 }
