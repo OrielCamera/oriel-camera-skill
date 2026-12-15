@@ -1,47 +1,41 @@
 # Oriel Camera Skill
 
-A Claude Code skill that lets AI agents access [Oriel](https://github.com/OrielCamera) security cameras on the local network.
+Let an AI agent look at your [Oriel](https://oriel.camera) cameras: list them, read their status, take a snapshot, and list recent detection events. It works with any MCP client, such as Claude Code or Claude Desktop. Access is read-only, and it never streams video.
 
-## What It Does
+## What you need
 
-After installation, your agent can:
-- **List cameras** on the local WiFi network
-- **Take snapshots** from any camera
-- **Check status** (online, uptime, mode)
-- **View detection events** (motion, person)
+- An Oriel camera phone with **AI Agent Access** turned on. It is off by default; turn it on per camera in camera mode under **Camera Status › AI Agent Access**. If you don't see that row, update Oriel on the camera phone.
+- Free and Premium both work. Snapshots are SD on Free and HD on Premium.
+- A computer with Node.js 20 or later, on the same Wi-Fi as the camera, or on the same VPN (for example Tailscale).
 
-## Quick Start
+## Quick start
 
-### 1. Install the skill
+1. On the camera, open **Camera Status › AI Agent Access**, turn on **Allow AI Agents**, then tap **Copy Token**.
+2. On your computer, install the server:
 
-```bash
-claude /install OrielCamera/oriel-camera-skill
-```
+   ```bash
+   git clone https://github.com/OrielCamera/oriel-camera-skill.git
+   cd oriel-camera-skill/mcp-server
+   npm install
+   ```
 
-### 2. Set up the MCP server
+3. Add it to your MCP client and paste the token. See the [setup guide](docs/setup-mcp-server.md).
+4. Ask your agent: "What does the hallway camera see?" or "Any motion today?"
 
-See [Setup Guide](docs/setup-mcp-server.md) for full instructions.
-
-### 3. Use it
-
-Ask your agent: "What does the camera see?" or "Any motion events?"
-
-## Architecture
+## How it works
 
 ```
-Oriel iOS App  <--HTTP-->  MCP Server (Node.js)  <--MCP-->  AI Agent
-(Camera Mode)              (same WiFi)                       (Claude Code, etc.)
+Oriel camera phone  <--HTTP, port 8080-->  MCP server (Node.js)  <--MCP-->  AI agent
+(camera mode)        Wi-Fi or VPN           mcp-server/                      (Claude Code, etc.)
 ```
 
-- **iOS App**: Runs a lightweight HTTP server in camera mode
-- **MCP Server**: Discovers cameras via Bonjour, bridges to MCP protocol
-- **This Skill**: Teaches agents what tools are available and how to use them
+- **Camera**: while it is in camera mode with AI Agent Access on, it answers a small read-only HTTP API and announces itself over Bonjour.
+- **MCP server** (`mcp-server/`): finds cameras on the network, or by address over a VPN, and turns them into MCP tools.
+- **Skill** (`skills/oriel-camera.md`): tells the agent what the tools do and when to use them.
 
-## Requirements
+## Privacy
 
-- Oriel iOS app running in camera mode
-- Node.js 18+
-- Same WiFi network
+Snapshots go straight from the camera to the MCP server on your network; they do not pass through Oriel's servers. Your MCP client may send them on to its AI provider. Anyone with the token who can reach the camera can read it, so keep the token private, and tap **New Token** on the camera to cut off old ones.
 
 ## License
 
