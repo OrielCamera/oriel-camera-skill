@@ -1,56 +1,55 @@
 ---
 name: oriel-camera
-description: Access Oriel security cameras on the local WiFi network. Get snapshots, camera status, and detection events. Use when the user asks to check their camera, take a photo at home, see what the camera sees, or review motion events.
+description: Look at Oriel security cameras that have AI Agent Access turned on. Get a snapshot, camera status, and recent detection events. Use when the user asks to check their camera, see what a camera sees right now, or review motion, person, pet, vehicle or sound events.
 ---
 
 # Oriel Camera
 
-You have access to Oriel security camera tools via the `oriel-camera` MCP server.
+You have read-only access to Oriel cameras through the `oriel-camera` MCP server. You can see snapshots and event details, never video, and you cannot change any camera setting.
 
 ## Prerequisites
 
-The MCP server must be running. If tools fail with connection errors, ask the user to check the setup guide: https://github.com/OrielCamera/oriel-camera-skill/blob/main/docs/setup-mcp-server.md
+The camera phone must be in camera mode with **Camera Status › AI Agent Access** turned on, and the MCP server needs its token. If tools fail, point the user to the setup guide: https://github.com/OrielCamera/oriel-camera-skill/blob/main/docs/setup-mcp-server.md
 
-## Available Tools
+## Tools
 
 ### list_cameras
-List all Oriel cameras discovered on the local network.
-- No parameters required
-- Returns: array of `{name, host, online}`
-- Use first to see what cameras are available
+Cameras the server found on the network or from `ORIEL_CAMERAS`.
+- No parameters
+- Returns: array of `{id, name, address, found_by, token_configured}` (`id` is empty for a camera given by address)
+- `token_configured: false` means the user still has to add that camera's token.
 
 ### get_status
-Get camera status including name, mode, and uptime.
-- `camera_name` (optional): specify which camera. Auto-selects if only one.
-- Returns: `{name, online, mode, uptime}`
+- `camera` (optional): camera id, name or host. Needed only when more than one camera is found.
+- Returns: `{api_version, name, camera_id, app_version, plan, state, uptime_seconds}`
+- `plan` is `free` or `premium`; `state` is `running` or `paused_for_cooling`.
 
 ### get_snapshot
-Capture a JPEG snapshot from the camera's current view.
-- `camera_name` (optional): specify which camera
-- Returns: JPEG image (640x360)
-- Use when the user wants to see what the camera sees right now
+The camera's current picture as a JPEG.
+- `camera` (optional)
+- At most one per second per camera. Free cameras send a smaller picture than Premium ones.
+- Fails while the camera is paused to cool down.
 
 ### get_events
-Get recent motion/person detection events.
-- `camera_name` (optional): specify which camera
-- `limit` (optional, default 10): max events to return
-- Returns: array of `{id, type, timestamp, description}`
-- Event types: `motion`, `person`, `object`
+Recent detection events, newest first.
+- `camera` (optional)
+- `limit` (optional, 1–100, default 20)
+- Returns: `{events: [{id, time, type, types, objects, sounds, duration_seconds}]}`. `time` is ISO 8601 UTC; `type` is the main trigger, such as `motion`, `person`, `pet`, `vehicle` or `sound`.
 
-## Usage Pattern
+## Usage
 
-1. Call `list_cameras` to discover available cameras
-2. Call `get_status` to check a camera is online and active
-3. Call `get_snapshot` or `get_events` as needed
+1. Call `list_cameras` when you don't know which cameras exist.
+2. Call `get_snapshot` when the user wants to see a place now; describe what you see.
+3. Call `get_events` for "anything happen?" questions, and give times in the user's time zone.
+4. If a tool says the token was refused, ask the user to copy it again from **Camera Status › AI Agent Access**.
 
-## Example Conversations
+## Examples
 
-**User:** "What does the living room camera see right now?"
-1. `list_cameras` -> find "Living Room" camera
-2. `get_snapshot(camera_name: "Living Room")` -> show the image
+**"What does the living room camera see?"**
+`get_snapshot(camera: "Living Room")`, then describe the picture.
 
-**User:** "Any motion detected today?"
-1. `get_events(limit: 20)` -> show recent events with timestamps
+**"Any motion today?"**
+`get_events(limit: 50)`, keep today's events, and summarize them by time and type.
 
-**User:** "Is the camera still running?"
-1. `get_status` -> check online status and uptime
+**"Is the camera still running?"**
+`get_status`, then report `state` and how long it has been up.
