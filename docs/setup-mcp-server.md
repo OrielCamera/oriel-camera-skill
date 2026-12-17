@@ -1,11 +1,21 @@
 # MCP Server Setup Guide
 
+> **Beta.** AI Agent Access is available in **Oriel 1.23.0** and later, and is still in beta. If something doesn't work or you have a question, please tell us with **Feedback** in the Oriel app (**Settings › Feedback** on the phone you use to watch your cameras).
+
 ## 1. Turn on AI Agent Access on the camera
 
-1. On the camera phone, open Oriel in camera mode.
-2. Open **Camera Status**, then **AI Agent Access**. If Camera Lock is on, enter the PIN first. If you don't see the row, update Oriel on that phone.
-3. Turn on **Allow AI Agents**. The page shows the camera's addresses: **Wi-Fi**, and **VPN** when Tailscale or another VPN is on.
-4. Tap **Copy Token** and send it to your computer, for example with Universal Clipboard or AirDrop.
+1. On the camera phone, make sure Oriel is **1.23.0 or later** and open it in camera mode.
+2. Tap **Camera Status** on the camera screen. If Camera Lock is on, enter the PIN first.
+3. In **Security**, open **AI Agent Access**. If you don't see the row, update Oriel on that phone.
+
+   <img src="images/camera-status-security.jpg" width="360" alt="Camera Status, Security section, with the AI Agent Access row">
+
+4. Turn on **Allow AI Agents** and wait for **Status** to say **Ready**. The page shows the camera's addresses: **Wi-Fi**, and **VPN** when Tailscale or another VPN is on.
+
+   <img src="images/agent-access-off.jpg" width="200" alt="AI Agent Access turned off">
+   <img src="images/agent-access-on.jpg" width="200" alt="AI Agent Access turned on, showing Wi-Fi and VPN addresses and the token">
+
+5. Tap **Copy Token** and send it to your computer, for example with Universal Clipboard or AirDrop. **New Token** replaces it and cuts off the old one.
 
 AI Agent Access is free on every plan and off until you turn it on. The camera answers only while it is in camera mode and switched on. It does not listen on its cellular connection; reach it over Wi-Fi or a VPN.
 
@@ -80,7 +90,7 @@ Ask your agent to call `list_cameras`. Each camera should show `token_configured
 - Both devices must be on the same Wi-Fi. Some routers keep devices apart (guest networks, "AP isolation"); use `ORIEL_CAMERAS` with the Wi-Fi address instead.
 - Over a VPN, use `ORIEL_CAMERAS`; network search does not reach through it.
 
-**The page says Local Network is off**
+**Status says "Local Network is off"**
 - Tap **Open Settings** and turn on **Local Network** for Oriel.
 
 **"The camera refused the token"**
@@ -91,6 +101,12 @@ Ask your agent to call `list_cameras`. Each camera should show `token_configured
 
 **"Too many snapshots"**
 - The camera allows one snapshot per second.
+
+**Status says "Couldn't start"**
+- It retries by itself, and right away when you come back to Oriel. You can also tap **Retry**.
+
+**Still stuck?**
+- AI Agent Access is in beta. Tell us with **Feedback** in the Oriel app (**Settings › Feedback** on the phone you use to watch your cameras), with what you tried and what you saw.
 
 ## Camera HTTP API
 
